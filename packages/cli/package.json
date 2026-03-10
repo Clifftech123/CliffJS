@@ -1,0 +1,17 @@
+{
+  "name": "@cliffjs/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "cliffjs": "./src/index.ts",
+    "cliff": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target bun --compile",
+    "dev": "bun run src/index.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/bun": "latest"
+  }
+}

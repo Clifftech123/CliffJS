@@ -1,0 +1,12 @@
+{
+  "name": "cliffjs-rest-api",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/app.ts",
+    "start": "bun run src/app.ts"
+  },
+  "dependencies": {
+    "@cliffjs/core": "workspace:*"
+  }
+}

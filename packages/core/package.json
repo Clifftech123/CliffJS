@@ -1,0 +1,26 @@
+{
+  "name": "@cliffjs/core",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./middleware": "./src/middleware/index.ts",
+    "./validation": "./src/validation/index.ts",
+    "./errors": "./src/errors/index.ts",
+    "./guards": "./src/guards/index.ts",
+    "./di": "./src/di/index.ts"
+  },
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "test": "bun test",
+    "build": "bun build src/index.ts --outdir dist --target bun"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "^0.32.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/bun": "latest"
+  }
+}
