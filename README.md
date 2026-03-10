@@ -1,66 +1,69 @@
+<div align="center">
+
 # CliffJS
 
-**A Bun-native web framework built by [Clifftech Solutions](https://github.com/clifftech) — Accra, Ghana.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Bun](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun)](https://bun.sh)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.4+-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Status](https://img.shields.io/badge/status-in%20development-orange)]()
 
-> This project is actively under development. Nothing is published to npm yet. We are building in the open. Watch the repo to follow progress.
+**A TypeScript-first web framework for Bun.**
 
----
+Express simplicity. ASP.NET Core structure. Bun speed.
 
-## What Is CliffJS?
-
-CliffJS is a TypeScript-first web framework that runs exclusively on [Bun](https://bun.sh). It is designed to grow with your project — start with three lines of code for a simple API, and scale up to a fully structured application with controllers, dependency injection, validation, and auto-generated documentation, all without switching frameworks or rewriting anything.
-
-The goal is to fill a gap in the Bun ecosystem: fast frameworks already exist (Elysia, Hono), but none of them give you the structure and tooling that teams need when a project grows past a handful of routes. CliffJS borrows the best ideas from ASP.NET Core (DI container, guards, controller conventions, CLI scaffolding) and combines them with the simplicity of Express, built entirely on Bun's native APIs.
-
----
-
-## Current Status
-
-**We are in active development. The framework does not work yet.**
-
-Here is where things stand right now:
-
-| Area | Status |
-|---|---|
-| Monorepo structure | Done |
-| Package scaffolding (`core`, `cli`, plugins) | Done |
-| Router (radix trie) | In progress |
-| Context object | In progress |
-| Middleware pipeline | Not started |
-| DI container | Not started |
-| Validation (TypeBox) | Not started |
-| Guards | Not started |
-| OpenAPI generator | Not started |
-| CLI tool | Not started |
-| Plugins (jwt, rate-limit, static, ws) | Not started |
-| npm publish | Blocked until core is stable |
-
-If you want to follow along, star the repo and check the [roadmap](#roadmap) below.
+</div>
 
 ---
 
-## What We Are Building
+> **Note:** CliffJS is under active development and not yet published to npm. The API shown below reflects the planned design. Follow the [roadmap](#roadmap) for progress updates.
 
-### The core idea
+---
 
-Most Bun frameworks make you choose between fast-and-minimal or structured-and-slow. CliffJS refuses that trade-off.
+## Overview
 
-You can write this:
+CliffJS is a Bun-native web framework that scales with your project. Write a three-line server for a quick prototype, or a fully structured application with controllers, dependency injection, validation, and auto-generated API docs — all in the same framework, with the same patterns.
+
+It is built entirely on Bun's built-in APIs (`Bun.serve`, `Bun.sql`, `Bun.redis`, `Bun.password`, etc.), which means it has no runtime dependencies beyond a single schema validation library.
+
+---
+
+## Features
+
+- **Progressive** — start minimal, add structure only when you need it
+- **Controller-based routing** — drop a `*Controller.ts` file in `src/controllers/` and it is auto-discovered
+- **Built-in DI container** — singleton, transient, and scoped service lifetimes
+- **Schema validation** — TypeBox schemas on routes, automatic `422` on invalid input
+- **Guards** — declarative access control with `@UseGuard()`, works like `[Authorize]` in ASP.NET
+- **Auto-generated docs** — Swagger UI at `/docs`, zero configuration required
+- **CLI** — scaffold projects and generate files with `cliffjs new` and `cliffjs generate`
+- **Bun-native** — uses `Bun.serve`, `Bun.sql`, `Bun.redis`, `Bun.s3`, `Bun.password` directly
+
+---
+
+## Usage
+
+### Minimal
 
 ```typescript
 import { cliff } from '@cliffjs/core';
 
 const app = cliff();
+
 app.get('/', () => 'Hello World');
+app.get('/health', (ctx) => ctx.json({ status: 'ok' }));
+
 app.listen(3000);
 ```
 
-And when your project grows, you can write this — in the same framework, with the same patterns:
+### Structured
 
 ```typescript
-// Drop this file in src/controllers/ — it is auto-discovered on startup
+// src/controllers/UserController.ts
+// Auto-discovered on startup — no manual registration needed
+
 import { Controller, Get, Post, Body, UseGuard } from '@cliffjs/core';
 import { t } from '@cliffjs/core/validation';
+import type { Context } from '@cliffjs/core';
 import { AuthGuard } from '../guards/auth';
 import { UserService } from '../services/UserService';
 
@@ -79,8 +82,8 @@ export class UserController {
   }
 
   @Post('/')
-  @Body(CreateUserSchema)        // invalid body → automatic 422 response
-  @UseGuard(AuthGuard)           // unauthenticated → automatic 401 response
+  @Body(CreateUserSchema)
+  @UseGuard(AuthGuard)
   async create(ctx: Context) {
     const user = await this.users.create(await ctx.body());
     return ctx.json(user, 201);
@@ -88,64 +91,75 @@ export class UserController {
 }
 ```
 
-No manual route registration. No wiring. Drop the file, run the server, it works — and Swagger docs appear at `/docs` automatically.
+```typescript
+// src/app.ts
+import { cliff } from '@cliffjs/core';
+import { logger, cors } from '@cliffjs/core/middleware';
 
-### What makes this different from Elysia or Hono?
+const app = cliff({
+  controllers: './src/controllers',  // auto-scan
+  docs: true,                        // Swagger UI at /docs
+});
 
-| | Elysia | Hono | **CliffJS** |
-|---|---|---|---|
-| Project structure conventions | None | None | Built-in |
-| CLI scaffolding | None | Minimal | Full (`generate controller`, `generate service`, etc.) |
-| Dependency injection | None | None | Built-in, 3 lifetimes |
-| Controller pattern | Not native | Not native | First-class with auto-discovery |
-| Guards / auth decorators | Plugin | Middleware only | Native `@UseGuard()` |
-| OpenAPI docs | Plugin | Plugin | Auto-generated from code, zero config |
-| Bun built-ins used | Partial | Minimal | Maximum — ~43 npm packages replaced |
+app.use(logger());
+app.use(cors());
 
-### Bun-native by design
+app.register('UserService', UserService, 'scoped');
 
-CliffJS does not wrap Node.js APIs or add compatibility layers. It uses Bun's built-in APIs directly for everything:
-
-| Instead of installing... | CliffJS uses |
-|---|---|
-| `express`, `fastify`, `koa` | `Bun.serve()` |
-| `pg`, `mysql2`, `sequelize` | `Bun.sql` |
-| `ioredis`, `redis` | `Bun.redis` |
-| `@aws-sdk/client-s3`, `multer` | `Bun.s3` |
-| `bcrypt`, `argon2` | `Bun.password` |
-| `ws`, `socket.io` | Bun WebSocket (via `Bun.serve()`) |
-| `jest`, `vitest` | `bun:test` |
-| `glob`, `fast-glob` | `Bun.Glob` |
-
-The framework's job is to give structure to those APIs — not to abstract them away.
+app.listen(3000);
+```
 
 ---
 
-## Planned API Preview
+## CLI
 
-> These examples show how CliffJS will work once built. None of this is functional yet.
+```bash
+# Create a new project
+bunx cliffjs new my-api
+bunx cliffjs new my-api --template minimal
 
-### Dependency injection
+# Generate files
+bunx cliffjs generate controller User
+bunx cliffjs generate service Auth
+bunx cliffjs generate guard ApiKey
+bunx cliffjs generate middleware RateLimit
+bunx cliffjs generate model Product
+
+# Aliases
+bunx cliffjs g c User
+bunx cliffjs g s Auth
+
+# Development
+bunx cliffjs dev
+```
+
+---
+
+## Dependency Injection
 
 ```typescript
-// Register services at startup
-app.register('UserService', UserService, 'scoped');    // new instance per request
-app.register('DbPool',      DbPool,       'singleton'); // one instance for the whole app
-app.register('Mailer',      MailerService,'transient'); // new instance every time
+// Three service lifetimes
+app.register('UserService', UserService, 'scoped');     // new instance per request
+app.register('Config',      AppConfig,   'singleton');  // one instance, app-wide
+app.register('Mailer',      MailService, 'transient');  // new instance on every resolve
 
-// Inside a controller — injection is automatic via the constructor
+// Resolved automatically via constructor injection
 @Controller('/users')
 class UserController {
-  constructor(private users: UserService, private mail: MailerService) {}
+  constructor(
+    private users: UserService,
+    private mail: MailService,
+  ) {}
 }
 ```
 
-### Guards
+---
+
+## Guards
 
 ```typescript
 import { createGuard } from '@cliffjs/core';
 
-// A guard returns true (allow) or false (reject with 401/403)
 const AuthGuard = createGuard(async (ctx) => {
   const token = ctx.headers.get('Authorization')?.replace('Bearer ', '');
   if (!token) return false;
@@ -153,60 +167,96 @@ const AuthGuard = createGuard(async (ctx) => {
   return !!ctx.user;
 });
 
-// Apply to an entire controller or a single method
+const RoleGuard = (role: string) => createGuard(async (ctx) => {
+  return ctx.user?.role === role;
+});
+
+// Class-level guard — applies to all methods
 @Controller('/admin')
 @UseGuard(AuthGuard)
-class AdminController { ... }
-```
+class AdminController {
 
-### Validation
-
-```typescript
-// Invalid request body → automatic 422 with field-level error messages
-app.post('/users', { body: CreateUserSchema }, async (ctx) => {
-  const body = await ctx.body(); // already validated, fully typed
-  return ctx.json(await createUser(body), 201);
-});
-```
-
-### CLI (coming in Phase 6)
-
-```bash
-# Scaffold a new project
-bunx cliffjs new my-api
-bunx cliffjs new my-api --template minimal
-
-# Generate individual files
-bunx cliffjs generate controller User
-bunx cliffjs generate service Auth
-bunx cliffjs generate guard ApiKey
-bunx cliffjs generate model Product
-
-# Start dev server with hot reload
-bunx cliffjs dev
+  // Method-level guard — stacked on top of class guard
+  @Get('/stats')
+  @UseGuard(RoleGuard('admin'))
+  getStats(ctx: Context) { ... }
+}
 ```
 
 ---
 
-## Repo Structure
+## Validation
+
+```typescript
+import { t } from '@cliffjs/core/validation';
+
+const CreatePostSchema = t.Object({
+  title:   t.String({ minLength: 3, maxLength: 120 }),
+  body:    t.String({ minLength: 1 }),
+  tags:    t.Optional(t.Array(t.String())),
+});
+
+// Invalid request → automatic 422 with field-level error messages
+// Valid request   → ctx.body() is typed and guaranteed correct
+app.post('/posts', { body: CreatePostSchema }, async (ctx) => {
+  const post = await createPost(await ctx.body());
+  return ctx.json(post, 201);
+});
+```
+
+---
+
+## Packages
+
+| Package | Description |
+|---|---|
+| `@cliffjs/core` | Framework core — router, context, middleware, DI, validation, guards, OpenAPI |
+| `@cliffjs/cli` | CLI — project scaffolding and file generation |
+| `@cliffjs/jwt` | JWT plugin — sign/verify via Web Crypto API, `AuthGuard` included |
+| `@cliffjs/rate-limit` | Rate limiting middleware — per-IP with configurable window and max |
+| `@cliffjs/static` | Static file serving using `Bun.file()` |
+| `@cliffjs/ws` | WebSocket support — rooms, pub/sub, typed messages |
+
+---
+
+## Bun Built-in API Usage
+
+CliffJS uses Bun's native APIs directly rather than third-party npm packages.
+
+| Bun API | Used for |
+|---|---|
+| `Bun.serve()` | HTTP server and WebSocket |
+| `Bun.sql` | PostgreSQL, MySQL, SQLite |
+| `Bun.redis` | Caching, sessions, rate limiting |
+| `Bun.s3` | File uploads and object storage |
+| `Bun.password` | Argon2id hashing |
+| `Bun.file()` / `Bun.write()` | File serving and uploads |
+| `Bun.Glob` | Controller auto-discovery |
+| `Bun.$` | CLI shell commands |
+| `bun:test` | Test runner |
+| `bun:sqlite` | In-memory database for tests |
+
+---
+
+## Repository Structure
 
 ```
 cliffjs/
 ├── packages/
-│   ├── core/          ← @cliffjs/core — router, DI, middleware, guards, validation, OpenAPI
-│   ├── cli/           ← @cliffjs/cli  — project scaffolding and code generation
-│   ├── jwt/           ← @cliffjs/jwt  — JWT sign/verify + AuthGuard
-│   ├── rate-limit/    ← @cliffjs/rate-limit — per-IP rate limiting
-│   ├── static/        ← @cliffjs/static — static file serving via Bun.file()
-│   └── ws/            ← @cliffjs/ws   — WebSocket rooms and typed messages
+│   ├── core/          @cliffjs/core
+│   ├── cli/           @cliffjs/cli
+│   ├── jwt/           @cliffjs/jwt
+│   ├── rate-limit/    @cliffjs/rate-limit
+│   ├── static/        @cliffjs/static
+│   └── ws/            @cliffjs/ws
 ├── examples/
-│   ├── hello-world/        ← minimal 3-route server
-│   ├── rest-api/           ← full CRUD with DI and validation
-│   ├── auth-example/       ← JWT login + protected routes
-│   └── websocket-chat/     ← real-time chat with @cliffjs/ws
+│   ├── hello-world/
+│   ├── rest-api/
+│   ├── auth-example/
+│   └── websocket-chat/
 ├── docs/
 ├── benchmarks/
-├── package.json       ← Bun workspace root
+├── package.json
 └── tsconfig.json
 ```
 
@@ -214,63 +264,51 @@ cliffjs/
 
 ## Roadmap
 
-### Phase 1 — Core engine
-- [ ] Radix trie router with `:params` and `*` wildcard
-- [ ] `Context` object (request parsing, response helpers)
+#### Phase 1 — Core engine
+- [ ] Radix trie router with `:param` and `*` wildcard support
+- [ ] `Context` class — request parsing, response helpers
 - [ ] Middleware pipeline with `next()` pattern
-- [ ] Built-in middleware: logger, CORS, body parser
-- [ ] Global error handler with typed `CliffError` classes
-- [ ] `app.test()` for zero-setup unit testing
+- [ ] Built-in middleware: `logger()`, `cors()`, `bodyParser()`
+- [ ] Typed HTTP error classes (`NotFoundError`, `UnauthorizedError`, etc.)
+- [ ] `app.test()` helper for in-process testing
 
-### Phase 2 — Validation + guards
-- [ ] TypeBox schema validation on routes (body, query, params)
-- [ ] Automatic 422 responses with field-level error messages
+#### Phase 2 — Validation and guards
+- [ ] TypeBox integration — body, query, and params validation
+- [ ] Automatic `422` responses with field-level error detail
 - [ ] `createGuard()` factory
-- [ ] `@UseGuard()` decorator (class and method level)
+- [ ] `@UseGuard()` decorator for classes and methods
 
-### Phase 3 — Dependency injection
+#### Phase 3 — Dependency injection
 - [ ] DI container with singleton, transient, and scoped lifetimes
-- [ ] Constructor injection via TypeScript metadata
+- [ ] Constructor-based injection via TypeScript metadata
 - [ ] Circular dependency detection at startup
-- [ ] Per-request scope with automatic cleanup
+- [ ] Per-request scope with automatic disposal
 
-### Phase 4 — Controllers + auto-discovery
+#### Phase 4 — Controllers
 - [ ] `@Controller`, `@Get`, `@Post`, `@Put`, `@Delete`, `@Patch` decorators
-- [ ] `Bun.Glob` scanner — auto-registers any `*Controller.ts` file at startup
-- [ ] `@Body`, `@Query`, `@Params` decorators on handler methods
+- [ ] `Bun.Glob` controller scanner — auto-registers `*Controller.ts` files
+- [ ] `@Body`, `@Query`, `@Params` parameter decorators
 
-### Phase 5 — OpenAPI
-- [ ] Auto-generate OpenAPI 3.1 spec from all registered routes
-- [ ] Swagger UI served at `/docs`, raw JSON at `/docs/json`
-- [ ] `@Description`, `@Tags`, `@Returns` decorators for richer docs
+#### Phase 5 — OpenAPI
+- [ ] OpenAPI 3.1 spec generated from routes and TypeBox schemas
+- [ ] Swagger UI at `/docs`, JSON spec at `/docs/json`
+- [ ] `@Description`, `@Tags`, `@Returns` decorators
 
-### Phase 6 — CLI
-- [ ] `cliffjs new <name>` with `minimal` and `full` templates
-- [ ] `cliffjs generate <type> <name>` for controllers, services, guards, middleware, models
-- [ ] `cliffjs dev` — hot reload dev server
-- [ ] Publish `@cliffjs/cli` to npm
+#### Phase 6 — CLI
+- [ ] `cliffjs new` with `minimal` and `full` templates
+- [ ] `cliffjs generate` for all file types
+- [ ] `cliffjs dev` with hot reload
 
-### Phase 7 — Plugins + release
-- [ ] `@cliffjs/jwt` — JWT auth with Bun Web Crypto
-- [ ] `@cliffjs/rate-limit` — in-memory + Redis rate limiting
-- [ ] `@cliffjs/static` — static file serving
-- [ ] `@cliffjs/ws` — WebSocket with rooms and pub/sub
-- [ ] Performance benchmarks vs Elysia, Hono, Express
-- [ ] Publish all packages to npm
+#### Phase 7 — Plugins and release
+- [ ] `@cliffjs/jwt`, `@cliffjs/rate-limit`, `@cliffjs/static`, `@cliffjs/ws`
+- [ ] Benchmarks against Elysia, Hono, and Express
+- [ ] npm publish
 
 ---
 
 ## Contributing
 
-The project is in early development. The best way to contribute right now is to:
-
-1. Pick a module from Phase 1 and implement it
-2. Write tests in `packages/core/test/` using `bun:test`
-3. Open a pull request with a clear description of what you built
-
-Every source file already has a comment explaining exactly what it should do and what to implement. Start there.
-
-**Requirements:** Bun 1.3+, TypeScript 5.4+
+Requirements: **Bun 1.3+**, **TypeScript 5.4+**
 
 ```bash
 git clone https://github.com/clifftech/cliffjs
@@ -279,10 +317,10 @@ bun install
 bun test
 ```
 
+Every source file in `packages/core/src/` contains a comment describing exactly what it needs to implement. Pick a module, build it, and open a pull request with tests.
+
 ---
 
 ## License
 
-MIT — Built by Clifftech Solutions, Accra, Ghana, 2026.
-
-> *"Build frameworks, not just apps. That's how you become a better developer."*
+MIT © [Clifftech Solutions](https://github.com/clifftech)
